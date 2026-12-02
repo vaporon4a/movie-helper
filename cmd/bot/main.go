@@ -75,7 +75,7 @@ func run() error {
 		}
 	}), bot.WithWorkers(1), bot.WithNotAsyncHandlers(),
 		bot.WithHTTPClient(25*time.Second, &http.Client{Timeout: 35 * time.Second}),
-		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "my_chat_member", "poll", "message_reaction", "message_reaction_count"}),
+		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "my_chat_member", "poll", "poll_answer", "message_reaction", "message_reaction_count"}),
 		bot.WithErrorsHandler(func(err error) { log.Warn("telegram polling error") }))
 	if err != nil {
 		return errors.New("telegram initialization failed; check token and connection")
@@ -97,6 +97,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	handler.FilmBallots = store
 	handler.Feedback = store
 	handler.ProfilePanels = store
 	handler.DailyMenu = daily.NewMenuService(store, store, log)

@@ -28,7 +28,7 @@ func (s *Store) ReserveStatistics(ctx context.Context, sc clubprofile.Statistics
 			return err
 		}
 		state := "pending"
-		if len(snapshot.Claims) == 0 {
+		if len(snapshot.Claims) == 0 && snapshot.Participation == "" {
 			state = "skipped"
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO club_statistics_deliveries(chat_id,snapshot_id,settings_revision,state,deadline,next_attempt) VALUES(?,?,?,?,?,?)`, sc.ChatID, id, sc.Revision, state, slot.Add(24*time.Hour).Unix(), slot.Unix())

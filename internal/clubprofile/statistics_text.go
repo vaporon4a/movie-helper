@@ -91,7 +91,7 @@ func SelectStatisticsClaims(claims []StatisticsClaim, limit int) []StatisticsCla
 	return out
 }
 func RenderStatisticsDigest(s StatisticsSnapshot) string {
-	if len(s.Claims) == 0 {
+	if len(s.Claims) == 0 && s.Participation == "" {
 		return "Новых содержательных итогов за этот период пока нет. Открытые опросы дождутся завершения."
 	}
 	var b strings.Builder
@@ -105,6 +105,9 @@ func RenderStatisticsDigest(s StatisticsSnapshot) string {
 			fmt.Fprintf(&b, "Дополнение к прошлым итогам: опрос от %s.\n", c.ClosedAt.In(s.Period.Start.Location()).Format("02.01"))
 		}
 	}
-	b.WriteString("\nЭто ответы в отдельных анонимных опросах, не число участников клуба. Подробнее — /movie_profile")
+	if s.Participation != "" {
+		b.WriteString("\n" + s.Participation + "\n")
+	}
+	b.WriteString("\nПодробности — /movie_profile")
 	return b.String()
 }

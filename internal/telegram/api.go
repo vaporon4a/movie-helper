@@ -130,7 +130,12 @@ type WatchDialogApplication interface {
 	BeginDialog(context.Context, int64, int64, int, string, string) (clubprofile.WatchDraft, error)
 	ConfirmDialog(context.Context, int64, int64, int, string) (clubprofile.WatchDraft, error)
 }
+type FilmBallotStore interface {
+	SaveFilmBallot(context.Context, string, int64, int64, []int, map[int64]bool) error
+	SetDigestName(context.Context, int64, int64, string) error
+}
 type Handler struct {
+	FilmBallots   FilmBallotStore
 	Statistics    *clubprofile.StatisticsService
 	Recovery      *recovery.Service
 	Agenda        *agenda.Service

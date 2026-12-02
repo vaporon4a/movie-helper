@@ -17,26 +17,14 @@ type ProfileHistory interface {
 type ProfileQuestions struct{ History ProfileHistory }
 
 func (s ProfileQuestions) InterestQuestion(ctx context.Context, topic Topic, chat int64, seed uint64, now time.Time) (Question, error) {
-	q := Question{Topic: topic, Intent: Interest, Scale: "single-interest-v1", Version: QuestionV1, Anonymous: true, Revoting: true, Source: "curated_catalog"}
-	switch topic {
-	case Genre:
-		q.Text = "Какой из этих жанров вам ближе?"
-		for _, o := range genreOptions(seed) {
-			q.Options = append(q.Options, Option{Key: fmt.Sprintf("genre:%d", o.ProviderID), Text: o.Text, ProviderID: o.ProviderID, Substantive: true})
-		}
-	case Reference:
-		q.Text = "Какой из этих фильмов вам нравится больше?"
-		options, err := s.reference(ctx, chat, seed, now)
-		if err != nil {
-			return q, err
-		}
-		q.Options = options
-		q.Options = append(q.Options, Option{Key: "unfamiliar", Text: "Не знаком(а) с этими фильмами / не могу выбрать"})
-	case PostWatch:
-		return q, ErrInvalid
-	default:
-		return q, ErrInvalid
+	if topic != Reference {
+		return Question{}, ErrInvalid
 	}
+	options, err := s.reference(ctx, chat, seed, now)
+	if err != nil {
+		return Question{}, err
+	}
+	q := Question{Topic: Reference, Intent: Interest, Scale: "single-interest-v1", Version: QuestionV3, Revoting: true, Source: "curated_catalog", Text: "Какой из этих фильмов вам нравится больше?", Options: append(options, Option{Key: "unfamiliar", Text: "Не знаком(а) с этими фильмами / не могу выбрать"})}
 	return q, q.Validate()
 }
 

@@ -35,6 +35,9 @@ func (p ReviewPlan) validateResearchTargets() error {
 	return nil
 }
 func (p ReviewPlan) QuestionFor(target Aspect, title string) (Question, error) {
+	if p.Version == CoverageV3 {
+		return meetingQuestion(target, title, p.Questions)
+	}
 	if p.Version == CoverageV2 && target != Overall {
 		for _, q := range p.Questions {
 			if q.PlanTarget() == target {

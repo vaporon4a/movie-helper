@@ -68,11 +68,11 @@ func (c *Coordinator) reserveSchedule(ctx context.Context, sc Schedule, now time
 	if slot.After(now) || !slot.After(sc.Effective) || now.Sub(slot) > CatchupWindow {
 		return nil
 	}
-	q, err := c.service.questions.InterestQuestion(ctx, sc.Topic, sc.ChatID, uint64(slot.Unix())^uint64(sc.ChatID), now)
+	q, err := c.service.questions.InterestQuestion(ctx, Reference, sc.ChatID, uint64(slot.Unix())^uint64(sc.ChatID), now)
 	if err != nil {
 		return err
 	}
-	q.Description = PollDescription(DefaultDuration)
+	q.Description = OpenPollDescription(DefaultDuration)
 	err = c.service.reviews.ReserveProfileSlot(ctx, sc, q, slot, now)
 	if err == nil {
 		c.service.log.InfoContext(ctx, "profile slot reserved", "chat_id", sc.ChatID, "schedule_id", sc.ID, "topic", sc.Topic)

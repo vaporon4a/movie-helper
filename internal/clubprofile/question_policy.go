@@ -10,6 +10,12 @@ func DefaultReviewPlan() ReviewPlan {
 }
 
 func (p ReviewPlan) Validate() error {
+	if p.Version == CoverageV3 {
+		if p.validMeetingPlan() {
+			return nil
+		}
+		return ErrInvalid
+	}
 	if (p.Version != CoverageV1 && p.Version != CoverageV2) || len(p.Targets) != 4 || p.MinimumAnswers < 1 || p.MaxQuestions < 5 || p.MaxQuestions > 7 || p.MaxPerBatch < 1 || p.MaxPerBatch > 2 || p.MaxPerTarget != 2 {
 		return ErrInvalid
 	}
@@ -67,6 +73,8 @@ func aspectScale(a Aspect) string {
 		return "characters-3-v1"
 	case Visuals:
 		return "visuals-3-v1"
+	case Discussion, Hooks, Frictions, Aftertaste:
+		fallthrough
 	default:
 		return ""
 	}
@@ -96,6 +104,8 @@ func ReviewQuestion(a Aspect, title string) (Question, error) {
 	case Visuals:
 		q.Text = fmt.Sprintf("Как вам визуальная сторона «%s»?", title)
 		labels = []string{"Скорее не понравилась", "Нейтрально", "Скорее понравилась"}
+	case Discussion, Hooks, Frictions, Aftertaste:
+		fallthrough
 	default:
 		return Question{}, ErrInvalid
 	}
@@ -111,6 +121,10 @@ func (p ReviewPlan) coverObservations(c *Coverage, observations []Observation) {
 		if o.Answers() < p.MinimumAnswers {
 			continue
 		}
+		if p.Version == CoverageV3 {
+			c.recordMeeting(o.Question)
+			continue
+		}
 		if p.compatibleResearch(o) {
 			c.Covered[o.Question.PlanTarget()] = true
 			continue
@@ -124,5 +138,16 @@ func (p ReviewPlan) coverObservations(c *Coverage, observations []Observation) {
 		} else {
 			c.Covered[q.Aspect] = true
 		}
+	}
+}
+
+func (c *Coverage) recordMeeting(q Question) {
+	if q.Version != QuestionV3 {
+		return
+	}
+	if q.Aspect == Overall {
+		c.Overall = true
+	} else {
+		c.Covered[q.Aspect] = true
 	}
 }

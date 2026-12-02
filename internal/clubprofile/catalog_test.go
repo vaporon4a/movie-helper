@@ -17,59 +17,52 @@ func (h *catalogHistory) ProfilePolls(_ context.Context, chat int64, _ PollState
 	return h.polls, nil
 }
 
-func TestCatalogQuestionsAreStableAnonymousAndRotateHistory(t *testing.T) {
+func TestReferenceQuestionsAreStablePublicAndRotateHistory(t *testing.T) {
 	now := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
 	history := &catalogHistory{}
 	source := ProfileQuestions{History: history}
-	for _, topic := range []Topic{Genre, Reference} {
-		first, err := source.InterestQuestion(t.Context(), topic, -1, 42, now)
-		if err != nil {
-			t.Fatal(err)
+	topic := Reference
+	first, err := source.InterestQuestion(t.Context(), topic, -1, 42, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := source.InterestQuestion(t.Context(), topic, -1, 42, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, repeated) || first.Anonymous || !first.Revoting || first.Intent != Interest {
+		t.Fatal("question contract changed")
+	}
+	if len(first.Options) != 9 {
+		t.Fatal(len(first.Options))
+	}
+	used := map[string]bool{}
+	for _, o := range first.Options {
+		if used[o.Key] {
+			t.Fatal("duplicate option")
 		}
-		repeated, err := source.InterestQuestion(t.Context(), topic, -1, 42, now)
-		if err != nil {
-			t.Fatal(err)
+		used[o.Key] = true
+	}
+	if first.Options[8].Substantive || first.Options[8].Key != "unfamiliar" {
+		t.Fatal("missing neutral option")
+	}
+	history.polls = []Poll{{Question: first, MessageID: 1, OpenedAt: now.Add(-time.Hour)}}
+	rotated, e := source.InterestQuestion(t.Context(), topic, -1, 42, now)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, o := range rotated.Options[:8] {
+		if used[o.Key] {
+			t.Fatal("recent film repeated", o)
 		}
-		if !reflect.DeepEqual(first, repeated) || !first.Anonymous || !first.Revoting || first.Intent != Interest {
-			t.Fatal("question contract changed")
-		}
-		want := 10
-		if topic == Reference {
-			want = 9
-		}
-		if len(first.Options) != want {
-			t.Fatal(topic, len(first.Options))
-		}
-		used := map[string]bool{}
-		for _, o := range first.Options {
-			if used[o.Key] {
-				t.Fatal("duplicate option")
-			}
-			used[o.Key] = true
-		}
-		if topic == Reference {
-			if first.Options[8].Substantive || first.Options[8].Key != "unfamiliar" {
-				t.Fatal("missing neutral option")
-			}
-			history.polls = []Poll{{Question: first, MessageID: 1, OpenedAt: now.Add(-time.Hour)}}
-			rotated, e := source.InterestQuestion(t.Context(), topic, -1, 42, now)
-			if e != nil {
-				t.Fatal(e)
-			}
-			for _, o := range rotated.Options[:8] {
-				if used[o.Key] {
-					t.Fatal("recent film repeated", o)
-				}
-			}
-			history.polls[0].OpenedAt = now.Add(-9 * 7 * 24 * time.Hour)
-			expired, e := source.InterestQuestion(t.Context(), topic, -1, 42, now)
-			if e != nil {
-				t.Fatal(e)
-			}
-			if !reflect.DeepEqual(first, expired) || history.chat != -1 {
-				t.Fatal("history window or chat scope changed")
-			}
-		}
+	}
+	history.polls[0].OpenedAt = now.Add(-9 * 7 * 24 * time.Hour)
+	expired, e := source.InterestQuestion(t.Context(), topic, -1, 42, now)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if !reflect.DeepEqual(first, expired) || history.chat != -1 {
+		t.Fatal("history window or chat scope changed")
 	}
 }
 

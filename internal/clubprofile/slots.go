@@ -13,14 +13,17 @@ func WeekKey(slot time.Time, zone string) (string, error) {
 
 // ResearchSlot respects frozen roles, including newly added ordinary slots in a frozen week.
 func ResearchSlot(schedules []Schedule, sc Schedule, slot time.Time) bool {
+	return SlotRole(schedules, sc, slot) == "research"
+}
+func SlotRole(schedules []Schedule, sc Schedule, slot time.Time) string {
 	week, err := WeekKey(slot, sc.Zone)
 	if err != nil || !sc.Enabled {
-		return false
+		return ""
 	}
 	for _, s := range schedules {
 		if _, exists := s.WeekRoles[week]; exists {
-			return sc.WeekRoles[week] == "research"
+			return sc.WeekRoles[week]
 		}
 	}
-	return ResearchRoles(schedules)[sc.ID]
+	return WeeklyRoles(schedules)[sc.ID]
 }

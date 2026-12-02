@@ -52,7 +52,7 @@ func TestPreparationProjectionAndCardInvalidation(t *testing.T) {
 	}
 	sessions, err := s.ProfileSessions(ctx, -1)
 	must(t, err)
-	if sessions[0].Plan.Version != clubprofile.CoverageV2 {
+	if sessions[0].Plan.Version != clubprofile.CoverageV3 || sessions[0].Plan.PreparationID == "" {
 		t.Fatal(sessions)
 	}
 	cards, err = s.WatchCards(ctx, -1, testNow)

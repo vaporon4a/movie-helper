@@ -130,7 +130,7 @@ func scheduleDraftText(d scheduleui.Draft) string {
 	var b strings.Builder
 	switch {
 	case d.Movies != nil:
-		fmt.Fprintf(&b, "🗓 Киноопросы · %s\n🌍 %s\n\n", d.Kind, d.Movies.Before.Zone)
+		fmt.Fprintf(&b, "🗓 Киноопросы · %s\n🌍 %s\n\n", profileTopicName(d.Movies.Topic), d.Movies.Before.Zone)
 		for day := 1; day <= 7; day++ {
 			n := day % 7
 			v := d.Movies.Days[n]

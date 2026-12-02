@@ -39,7 +39,7 @@ func nextReviewDecision(d ReviewDecision, s ReviewSession, polls []Poll, attempt
 		d.State, d.Reason = reviewPartial, "deadline"
 	case unknown:
 		d.State, d.Reason = "blocked", "delivery_or_result_unknown"
-	case unresolved:
+	case unresolved && (s.Plan.Version != CoverageV3 || !allPublished(polls) || count >= s.Plan.MaxQuestions):
 		d.State, d.Reason = "researching", "awaiting_results"
 	case count >= s.Plan.MaxQuestions:
 		d.State, d.Reason = reviewPartial, "question_budget"
@@ -54,6 +54,15 @@ func nextReviewDecision(d ReviewDecision, s ReviewSession, polls []Poll, attempt
 		}
 	}
 	return d
+}
+
+func allPublished(polls []Poll) bool {
+	for _, p := range polls {
+		if pollUnresolved(p) && p.State != Open && p.State != Closing {
+			return false
+		}
+	}
+	return true
 }
 
 func nextReviewAspects(plan ReviewPlan, coverage Coverage, attempts map[Aspect]int, remaining int) []Aspect {
@@ -113,8 +122,8 @@ func consecutiveEmptyBatches(polls []Poll) int {
 	return n
 }
 
-// ResearchRoles protects both ordinary topics, then spends at most half the slots on research.
-func ResearchRoles(schedules []Schedule) map[int64]bool {
+// WeeklyRoles reserves the first film-choice slot and up to three discussion slots.
+func WeeklyRoles(schedules []Schedule) map[int64]string {
 	ordered := slices.Clone(schedules)
 	slices.SortFunc(ordered, func(a, b Schedule) int {
 		if a.Weekday != b.Weekday {
@@ -128,18 +137,20 @@ func ResearchRoles(schedules []Schedule) map[int64]bool {
 		}
 		return int(a.ID - b.ID)
 	})
-	protected := protectedInterestSlots(ordered)
-	n := 0
-	for _, s := range ordered {
-		if s.Enabled {
-			n++
+	roles := map[int64]string{}
+	quota := 3
+	ordinary := false
+	for _, sc := range ordered {
+		if !sc.Enabled {
+			continue
 		}
-	}
-	quota := min(n/2, n-len(protected))
-	roles := map[int64]bool{}
-	for _, s := range ordered {
-		if s.Enabled && !protected[s.ID] && quota > 0 {
-			roles[s.ID] = true
+		if sc.Topic == Reference && !ordinary {
+			roles[sc.ID] = "ordinary"
+			ordinary = true
+			continue
+		}
+		if quota > 0 {
+			roles[sc.ID] = "research"
 			quota--
 		}
 	}
@@ -172,24 +183,6 @@ func reviewEvidence(polls []Poll) ([]Observation, map[Aspect]int, int, bool, boo
 
 func pollUnresolved(p Poll) bool {
 	return p.State == Planned || p.State == Creating || p.State == Unknown || p.State == Open || p.State == Closing || (p.State == Failed && p.MessageID > 0)
-}
-
-func protectedInterestSlots(ordered []Schedule) map[int64]bool {
-	protected := map[int64]bool{}
-	for _, s := range ordered {
-		if s.Enabled && s.Topic == Reference {
-			protected[s.ID] = true
-			break
-		}
-	}
-	for i := len(ordered) - 1; i >= 0; i-- {
-		s := ordered[i]
-		if s.Enabled && s.Topic == Genre {
-			protected[s.ID] = true
-			break
-		}
-	}
-	return protected
 }
 
 func participatedBatch(p Poll) bool {

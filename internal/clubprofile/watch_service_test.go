@@ -126,7 +126,7 @@ func (d *deleter) DeleteProfilePoll(context.Context, clubprofile.CleanupJob) err
 func TestCleanupOnlyAfterFinalAndPermissionFailureDoesNotLoseAnswers(t *testing.T) {
 	store, s, c, _, _, now := profileApp(t)
 	ctx := t.Context()
-	_, err := s.Start(ctx, clubprofile.Genre, 400, -1, 5*time.Minute)
+	_, err := s.Start(ctx, clubprofile.Reference, 400, -1, 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

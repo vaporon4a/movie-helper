@@ -22,7 +22,7 @@ func TestReviewQueueDoesNotExpireWhileWaiting(t *testing.T) {
 		if session.State != "queued" || !session.FinishBefore.IsZero() {
 			t.Fatalf("waiting film lost its discussion window: %+v", session)
 		}
-		if d := clubprofile.ReviewProgress(session, nil, later); len(d.Next) != 2 {
+		if d := clubprofile.ReviewProgress(session, nil, later); len(d.Next) != 1 {
 			t.Fatal("waiting film cannot start", d)
 		}
 	}

@@ -86,7 +86,11 @@ func createReviewSession(ctx context.Context, tx *sql.Tx, w clubprofile.WatchEve
 	if !enabled {
 		return nil
 	}
-	plan, err := json.Marshal(clubprofile.DefaultReviewPlan())
+	var previous int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM club_review_sessions WHERE chat_id=? AND json_extract(plan_json,'$.version')=?", w.ChatID, clubprofile.CoverageV3).Scan(&previous); err != nil {
+		return err
+	}
+	plan, err := json.Marshal(clubprofile.MeetingPlan(previous))
 	if err != nil {
 		return err
 	}

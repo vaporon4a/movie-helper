@@ -14,8 +14,8 @@ func TestResearchSlotPresentationRespectsFrozenWeek(t *testing.T) {
 	if ResearchSlot(schedules, schedules[2], day) {
 		t.Fatal("new slot steals frozen research quota")
 	}
-	if ResearchSlot(schedules, schedules[1], day.AddDate(0, 0, 7)) {
-		t.Fatal("next week did not protect ordinary genre")
+	if !ResearchSlot(schedules, schedules[1], day.AddDate(0, 0, 7)) {
+		t.Fatal("next week lost research slot")
 	}
 }
 

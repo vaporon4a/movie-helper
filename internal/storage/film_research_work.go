@@ -148,6 +148,11 @@ func freezeResearchPlan(ctx context.Context, tx *sql.Tx, s *clubprofile.ReviewSe
 		if e != nil {
 			return e
 		}
+		if s.Plan.Version == clubprofile.CoverageV3 {
+			s.Plan.Questions = plan.Questions
+			s.Plan.PreparationID = plan.PreparationID
+			plan = s.Plan
+		}
 		planRaw, e := json.Marshal(plan)
 		if e != nil {
 			return e

@@ -65,7 +65,7 @@ func TestResearchBatchSlotsAndCompleteSeries(t *testing.T) {
 	must(t, s.EnsureChat(ctx, chat))
 	must(t, s.SetZone(ctx, 700, chat, "UTC", now.Add(-time.Hour)))
 	d := addProfileWatch(t, s, chat, 701, "2026-10-18", now)
-	// Even after waiting for several months, the entire five-question flow works.
+	// Even after waiting for several months, the entire three-question flow works.
 	now = now.AddDate(0, 0, 91)
 	must(t, s.AdvanceProfileReviews(ctx, now))
 	schedules := []clubprofile.Schedule{{ChatID: chat, Topic: clubprofile.Genre, Weekday: 1, Clock: "09:00", Enabled: true, Effective: now.Add(-time.Hour)}, {ChatID: chat, Topic: clubprofile.Reference, Weekday: 1, Clock: "12:00", Enabled: true, Effective: now.Add(-time.Hour)}, {ChatID: chat, Topic: clubprofile.Genre, Weekday: 3, Clock: "09:00", Enabled: true, Effective: now.Add(-time.Hour)}, {ChatID: chat, Topic: clubprofile.Reference, Weekday: 3, Clock: "12:00", Enabled: true, Effective: now.Add(-time.Hour)}}
@@ -86,7 +86,7 @@ func TestResearchBatchSlotsAndCompleteSeries(t *testing.T) {
 	reserve(schedules[0], now)
 	ps, err := s.ProfilePolls(ctx, chat, clubprofile.Planned)
 	must(t, err)
-	if len(ps) != 2 || ps[0].Question.Aspect != clubprofile.Overall || ps[1].Question.Aspect != clubprofile.Pace {
+	if len(ps) != 1 || ps[0].Question.Aspect != clubprofile.Overall || ps[0].Question.Anonymous {
 		t.Fatal(ps)
 	}
 	finish := func(at time.Time) {
@@ -119,8 +119,8 @@ func TestResearchBatchSlotsAndCompleteSeries(t *testing.T) {
 	reserve(schedules[2], now.AddDate(0, 0, 2))
 	ps, err = s.ProfilePolls(ctx, chat, clubprofile.Planned)
 	must(t, err)
-	if len(ps) != 1 || ps[0].Question.Topic != clubprofile.Genre {
-		t.Fatal("ordinary genre lost", ps)
+	if len(ps) != 1 || ps[0].Question.Aspect != clubprofile.Hooks {
+		t.Fatal("film detail question lost", ps)
 	}
 	finish(now.AddDate(0, 0, 2))
 	reserve(schedules[3], now.AddDate(0, 0, 2).Add(3*time.Hour))
@@ -140,12 +140,12 @@ func TestResearchBatchSlotsAndCompleteSeries(t *testing.T) {
 			post++
 		}
 	}
-	if post != 5 {
+	if post != 3 {
 		t.Fatal("unexpected questions", post)
 	}
 	jobs, err := s.DueProfileCleanup(ctx, -1, now.AddDate(0, 0, 8))
 	must(t, err)
-	if len(jobs) != 7 {
+	if len(jobs) != 4 {
 		t.Fatal("lost cleanup", jobs)
 	}
 }
@@ -196,5 +196,25 @@ func TestUncertainChildBlocksSiblingAndPreservesBudget(t *testing.T) {
 	must(t, err)
 	if ss[0].State != "partial" {
 		t.Fatal(ss)
+	}
+}
+
+func TestNewMeetingUsesThreePublicQuestions(t *testing.T) {
+	s := testStore(t)
+	ctx := t.Context()
+	must(t, s.EnsureChat(ctx, -1))
+	addProfileWatch(t, s, -1, 88, testNow.Format(time.DateOnly), testNow)
+	ss, e := s.ProfileSessions(ctx, -1)
+	must(t, e)
+	p := ss[0].Plan
+	if p.MaxQuestions != 3 || p.MaxPerBatch != 1 {
+		t.Fatalf("meeting plan has %d questions, batch %d", p.MaxQuestions, p.MaxPerBatch)
+	}
+	for _, a := range append([]clubprofile.Aspect{clubprofile.Overall}, p.Targets...) {
+		q, e := p.QuestionFor(a, "Она")
+		must(t, e)
+		if q.Anonymous {
+			t.Fatal("anonymous", a)
+		}
 	}
 }

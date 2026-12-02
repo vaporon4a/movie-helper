@@ -57,6 +57,17 @@ func questionAspectLabel(q clubprofile.Question) string {
 	return aspectLabel(q.Aspect)
 }
 func researchCoverageText(plan clubprofile.ReviewPlan, c clubprofile.Coverage) string {
+	if plan.Version == clubprofile.CoverageV3 {
+		lines := make([]string, 0, len(plan.Targets)+1)
+		for _, a := range append([]clubprofile.Aspect{clubprofile.Overall}, plan.Targets...) {
+			mark := "▫️"
+			if c.Covered[a] || (a == clubprofile.Overall && c.Overall) {
+				mark = "✓"
+			}
+			lines = append(lines, mark+" "+aspectLabel(a))
+		}
+		return strings.Join(lines, "\n")
+	}
 	if plan.Version != clubprofile.CoverageV2 {
 		return coverageText(c)
 	}

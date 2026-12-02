@@ -227,9 +227,13 @@ func appendMovieWindows(v *View, schedules []clubprofile.Schedule, taken map[int
 			if taken[at.Unix()] {
 				continue
 			}
-			label := "Опрос интересов · " + string(sc.Topic)
-			if clubprofile.ResearchSlot(schedules, sc, at) {
-				label = "Окно вопросов о просмотренном (или обычный опрос)"
+			role := clubprofile.SlotRole(schedules, sc, at)
+			if role == "" {
+				continue
+			}
+			label := "Выбор фильма"
+			if role == "research" {
+				label = "Окно вопросов о просмотренном"
 			}
 			v.Events = append(v.Events, Event{At: at, Zone: sc.Zone, Kind: "movies", Label: label, Status: "расчётное окно", Provenance: "profile_schedule", ID: sc.ID})
 		}

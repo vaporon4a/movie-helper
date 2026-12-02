@@ -59,6 +59,9 @@ func ProjectProfile(watches []WatchEvent, sessions []ReviewSession, polls []Poll
 
 func compatibleObservation(p Poll) bool {
 	q := p.Question
+	if q.Version == QuestionV3 {
+		return q.Topic == PostWatch && (Observation{Question: q, Result: *p.Result}).Answers() > 0
+	}
 	return q.Topic == PostWatch && q.Version == QuestionV1 && q.Scale == aspectScale(q.Aspect) && q.Intent == aspectIntent(q.Aspect) && (Observation{Question: q, Result: *p.Result}).Answers() > 0
 }
 

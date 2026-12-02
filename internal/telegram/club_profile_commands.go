@@ -40,6 +40,9 @@ func (h *Handler) handleProfilePoll(ctx context.Context, u *models.Update) {
 }
 
 func (h *Handler) handleProfileCommand(ctx context.Context, u *models.Update, command, args string) (bool, error) {
+	if command == "/movie_mentions" && h.FilmBallots != nil {
+		return true, h.setPersonalMentions(ctx, u.Message, args)
+	}
 	if h.Watches != nil {
 		if handled, err := h.handleWatchCommand(ctx, u, command, args); handled {
 			return true, err
@@ -57,8 +60,8 @@ func (h *Handler) handleProfileCommand(ctx context.Context, u *models.Update, co
 		return true, errResponseSent
 	}
 	switch command {
-	case "/genre_poll", referencePollCommand:
-		return true, h.startProfilePoll(ctx, u, command, args)
+	case referencePollCommand:
+		return true, h.startProfilePoll(ctx, u, args)
 	case "/movie_schedule":
 		return true, h.setProfileSchedule(ctx, u, args, false)
 	case "/movie_pause":
@@ -87,14 +90,14 @@ func profileStatusText(status clubprofile.ProfileStatus) string {
 	if status.AutoReview {
 		state = scheduleEnabledText
 	}
-	fmt.Fprintf(&b, "\nАвтообсуждение новых просмотров: %s\n/movie_auto_review on|off\nВ исследовательском слоте до двух вопросов; обычные опросы сохраняются.\nУдаление новых опросов — после сохранения итогов, в пределах 47 часов от отправки.\n", state)
+	fmt.Fprintf(&b, "\nАвтообсуждение новых просмотров: %s\n/movie_auto_review on|off\nЗа неделю — один выбор фильма и до трёх вопросов по просмотрам.\nУдаление новых опросов — после сохранения итогов, в пределах 47 часов от отправки.\n", state)
 	for _, j := range status.CleanupIssues {
 		fmt.Fprintf(&b, "Опрос #%d: удаление %s (%s); ответы сохранены.\n", j.PollID, j.State, j.Reason)
 	}
 	return b.String()
 }
 
-func (h *Handler) startProfilePoll(ctx context.Context, u *models.Update, command, args string) error {
+func (h *Handler) startProfilePoll(ctx context.Context, u *models.Update, args string) error {
 	duration := clubprofile.DefaultDuration
 	if strings.TrimSpace(args) != "" {
 		var err error
@@ -103,11 +106,7 @@ func (h *Handler) startProfilePoll(ctx context.Context, u *models.Update, comman
 			return err
 		}
 	}
-	topic := clubprofile.Genre
-	if command == referencePollCommand {
-		topic = clubprofile.Reference
-	}
-	id, err := h.Profile.Start(ctx, topic, u.ID, u.Message.Chat.ID, duration)
+	id, err := h.Profile.Start(ctx, clubprofile.Reference, u.ID, u.Message.Chat.ID, duration)
 	if err != nil {
 		return err
 	}
@@ -121,6 +120,11 @@ func (h *Handler) setProfileSchedule(ctx context.Context, u *models.Update, args
 		return clubprofile.ErrInvalid
 	}
 	topic := clubprofile.Topic(f[0])
+	if topic == clubprofile.PostWatch {
+		topic = clubprofile.Genre
+	} else if topic != clubprofile.Reference {
+		return clubprofile.ErrInvalid
+	}
 	if pause && len(f) == 1 {
 		return h.Profile.PauseSchedules(ctx, u.ID, u.Message.Chat.ID, topic)
 	}
@@ -194,7 +198,7 @@ func profileSettingsText(schedules []clubprofile.Schedule, polls []clubprofile.P
 func profileTopicName(topic clubprofile.Topic) string {
 	switch topic {
 	case clubprofile.Genre:
-		return "Жанры"
+		return "После просмотра"
 	case clubprofile.Reference:
 		return "Фильмы"
 	case clubprofile.PostWatch:
@@ -256,9 +260,31 @@ const referencePollCommand = "/reference_poll"
 
 func isMovieCommand(command string) bool {
 	switch command {
-	case "/genre_poll", referencePollCommand, "/movie_schedule", "/movie_pause", "/movie_settings", "/movie_resolve", "/movie_personalization", "/movie_taste", "/movie_taste_reset":
+	case referencePollCommand, "/movie_schedule", "/movie_pause", "/movie_settings", "/movie_resolve", "/movie_personalization", "/movie_taste", "/movie_taste_reset":
 		return true
 	default:
 		return false
 	}
+}
+
+func (h *Handler) setPersonalMentions(ctx context.Context, m *models.Message, args string) error {
+	if !h.Allowed[m.Chat.ID] || m.SenderChat != nil || m.From == nil {
+		return clubprofile.ErrInvalid
+	}
+	name := ""
+	reply := "Упоминания в сводке выключены."
+	switch strings.TrimSpace(args) {
+	case "on":
+		name = m.From.FirstName
+		reply = "Ваше имя может появиться в пятничной сводке."
+	case "off":
+	default:
+		h.reply(ctx, m.Chat.ID, "/movie_mentions on — участвовать в именной сводке, off — выключить.")
+		return errResponseSent
+	}
+	if err := h.FilmBallots.SetDigestName(ctx, m.Chat.ID, m.From.ID, name); err != nil {
+		return err
+	}
+	h.reply(ctx, m.Chat.ID, reply)
+	return errResponseSent
 }

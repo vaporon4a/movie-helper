@@ -169,6 +169,10 @@ func TestResearchUpgradePreservesV1(t *testing.T) {
 	must(t, err)
 	must(t, s.EnsureChat(t.Context(), -1))
 	addProfileWatch(t, s, -1, 1010, testNow.Format(time.DateOnly), testNow)
+	legacy, err := json.Marshal(clubprofile.DefaultReviewPlan())
+	must(t, err)
+	_, err = s.db.ExecContext(t.Context(), "UPDATE club_review_sessions SET plan_json=?", string(legacy))
+	must(t, err)
 	must(t, s.EnsureChat(t.Context(), -2))
 	profilePoll(t, s, -2)
 	var before string

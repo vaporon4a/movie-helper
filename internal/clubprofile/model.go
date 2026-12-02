@@ -1,4 +1,4 @@
-// Package clubprofile collects anonymous club observations independently of recommendations.
+// Package clubprofile collects club observations independently of recommendations.
 package clubprofile
 
 import (

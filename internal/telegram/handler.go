@@ -48,6 +48,13 @@ func (h *Handler) Handle(ctx context.Context, _ *bot.Bot, update *models.Update)
 		h.handleReactions(ctx, update)
 	case update.MyChatMember != nil:
 		h.handleMembership(ctx, update.MyChatMember)
+	case update.PollAnswer != nil:
+		a := update.PollAnswer
+		if h.FilmBallots != nil && a.User != nil && a.VoterChat == nil {
+			if err := h.FilmBallots.SaveFilmBallot(ctx, a.PollID, update.ID, a.User.ID, a.OptionIDs, h.Allowed); err != nil {
+				h.Log.WarnContext(ctx, "film ballot not saved", "reason", "invalid_or_storage")
+			}
+		}
 	case update.Poll != nil:
 		h.handleProfilePoll(ctx, update)
 	case update.CallbackQuery != nil:

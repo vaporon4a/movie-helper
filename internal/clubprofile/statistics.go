@@ -12,10 +12,11 @@ import (
 
 const StatisticsVersion = "club-statistics-v1"
 
-// StatisticsInput is read atomically. It contains aggregate answers, never voters.
+// StatisticsInput is read atomically. Individual ballots stay within their chat.
 type StatisticsInput struct {
 	ChatID   int64
 	Zone     string
+	Ballots  []Ballot
 	Watches  []WatchEvent
 	Sessions []ReviewSession
 	Polls    []Poll
@@ -45,6 +46,7 @@ type StatisticsSnapshot struct {
 	Period                                                      StatisticsPeriod
 	Films, Polls, Answers, Ordinary, PostWatch, Legacy, Invalid int
 	Claims                                                      []StatisticsClaim
+	Participation                                               string
 	Research                                                    ResearchSummary
 }
 
@@ -54,6 +56,7 @@ func BuildStatistics(in StatisticsInput, period StatisticsPeriod, now time.Time)
 		return s
 	}
 	in = scopedStatistics(in, now)
+	s.Participation = participationText(in, period)
 	s.Films = ProjectProfile(in.Watches, in.Sessions, nil).Films
 	s.Research = ProjectResearch(in.Watches, in.Sessions, in.Polls)
 	canonical := canonicalStatistics(in, s.Research)
@@ -114,6 +117,7 @@ func canonicalStatistics(in StatisticsInput, research ResearchSummary) map[int64
 		text := fmt.Sprintf("🎞 %s · %s\n%s", statisticsClip(e.Film, 90), ResearchFamilyLabel(e.Family), statisticsDistribution(p))
 		out[p.ID] = makeStatisticsClaim(p, e.TMDBID, e.WatchRevision, 2, text)
 	}
+	meetingClaims(in, out)
 	for _, o := range canonicalOverall(in) {
 		p, w := o.Poll, o.Watch
 		out[p.ID] = makeStatisticsClaim(p, w.TMDBID, w.Revision, 3, overallStatisticsText(p, w))

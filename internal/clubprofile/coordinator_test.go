@@ -73,7 +73,8 @@ func profileApp(t *testing.T) (*storage.Store, *clubprofile.Service, *clubprofil
 func TestIndependentPollsAndClosedUpdateBeforeTick(t *testing.T) {
 	store, s, c, tr, _, now := profileApp(t)
 	ctx := t.Context()
-	for i, topic := range []clubprofile.Topic{clubprofile.Genre, clubprofile.Reference} {
+	for i := range 2 {
+		topic := clubprofile.Reference
 		if _, err := s.Start(ctx, topic, int64(i+1), -1, 5*time.Minute); err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +111,7 @@ func TestUnknownSendNeverAutomaticallyRepeats(t *testing.T) {
 	store, s, c, tr, _, now := profileApp(t)
 	ctx := t.Context()
 	tr.openErr = &clubprofile.DeliveryError{Kind: "unknown", Reason: "network"}
-	if _, err := s.Start(ctx, clubprofile.Genre, 1, -1, 5*time.Minute); err != nil {
+	if _, err := s.Start(ctx, clubprofile.Reference, 1, -1, 5*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Tick(ctx); err != nil {
@@ -134,7 +135,7 @@ func TestAlreadyClosedAndInvalidFinalDoNotInventVotes(t *testing.T) {
 		t.Run(fmt.Sprint(invalid), func(t *testing.T) {
 			store, s, c, tr, _, now := profileApp(t)
 			ctx := t.Context()
-			if _, err := s.Start(ctx, clubprofile.Genre, 1, -1, 5*time.Minute); err != nil {
+			if _, err := s.Start(ctx, clubprofile.Reference, 1, -1, 5*time.Minute); err != nil {
 				t.Fatal(err)
 			}
 			if err := c.Tick(ctx); err != nil {
@@ -166,7 +167,7 @@ func TestAlreadyClosedAndInvalidFinalDoNotInventVotes(t *testing.T) {
 func TestPreparationFailureDoesNotBlockFinalization(t *testing.T) {
 	store, s, c, _, q, now := profileApp(t)
 	ctx := t.Context()
-	if _, err := s.Start(ctx, clubprofile.Genre, 1, -1, 5*time.Minute); err != nil {
+	if _, err := s.Start(ctx, clubprofile.Reference, 1, -1, 5*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Tick(ctx); err != nil {
@@ -199,7 +200,7 @@ func TestScheduleNoCatchupAndSuspendedChat(t *testing.T) {
 	if tr.opens != 0 {
 		t.Fatal("missed slot replayed")
 	}
-	if _, err := s.Start(ctx, clubprofile.Genre, 2, -2, 5*time.Minute); !errors.Is(err, clubprofile.ErrInvalid) {
+	if _, err := s.Start(ctx, clubprofile.Reference, 2, -2, 5*time.Minute); !errors.Is(err, clubprofile.ErrInvalid) {
 		t.Fatal("foreign chat accepted", err)
 	}
 }

@@ -71,12 +71,12 @@ func TestResearchReadyFreezesWithFirstBatch(t *testing.T) {
 	must(t, s.ReserveProfileSlot(ctx, sc, q, testNow, testNow))
 	sessions, err := s.ProfileSessions(ctx, -1)
 	must(t, err)
-	if sessions[0].Plan.Version != clubprofile.CoverageV2 || !sessions[0].FinishBefore.IsZero() {
+	if sessions[0].Plan.Version != clubprofile.CoverageV3 || len(sessions[0].Plan.Questions) != 4 || !sessions[0].FinishBefore.IsZero() {
 		t.Fatal("wrong freeze or premature clock", sessions)
 	}
 	polls, err := s.ProfilePolls(ctx, -1, clubprofile.Planned)
 	must(t, err)
-	if len(polls) != 2 || polls[0].Question.Aspect != clubprofile.Overall || polls[1].Question.Version != clubprofile.QuestionV2 {
+	if len(polls) != 1 || polls[0].Question.Aspect != clubprofile.Overall || polls[0].Question.Version != clubprofile.QuestionV3 {
 		t.Fatal(polls)
 	}
 	for _, p := range polls {
@@ -110,7 +110,7 @@ func TestResearchFallbackAndShadowDoNotAdoptLateBundle(t *testing.T) {
 			must(t, s.ReserveProfileSlot(ctx, sc, q, testNow, testNow))
 			sessions, err := s.ProfileSessions(ctx, -1)
 			must(t, err)
-			if sessions[0].Plan.Version != clubprofile.CoverageV1 {
+			if sessions[0].Plan.Version != clubprofile.CoverageV3 || sessions[0].Plan.PreparationID != "" {
 				t.Fatal("fallback changed")
 			}
 			_, err = s.SaveResearchPreparation(ctx, b, testNow)

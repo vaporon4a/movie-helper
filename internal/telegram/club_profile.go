@@ -33,8 +33,8 @@ func (s ProfileSender) OpenProfilePoll(ctx context.Context, p clubprofile.Poll) 
 	for i, o := range p.Question.Options {
 		options[i] = models.InputPollOption{Text: o.Text}
 	}
-	anonymous := true
-	m, err := s.api.SendPoll(ctx, &bot.SendPollParams{ChatID: p.ChatID, Question: p.Question.Text, Description: p.Question.Description, Options: options, IsAnonymous: &anonymous, AllowsRevoting: true, HideResultsUntilCloses: true, Type: "regular"})
+	anonymous := p.Question.Anonymous
+	m, err := s.api.SendPoll(ctx, &bot.SendPollParams{ChatID: p.ChatID, Question: p.Question.Text, Description: p.Question.Description, Options: options, IsAnonymous: &anonymous, AllowsMultipleAnswers: p.Question.Multiple, AllowsRevoting: true, HideResultsUntilCloses: anonymous, Type: "regular"})
 	if err != nil {
 		return "", 0, s.failure(ctx, p, "open", err)
 	}

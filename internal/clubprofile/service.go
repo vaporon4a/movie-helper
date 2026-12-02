@@ -42,7 +42,7 @@ func (s *Service) Status(ctx context.Context, chat int64) (ProfileStatus, error)
 }
 
 func (s *Service) Start(ctx context.Context, topic Topic, operation, chat int64, duration time.Duration) (int64, error) {
-	if !s.allowed[chat] || (topic != Genre && topic != Reference) || duration < 5*time.Minute || duration > DefaultDuration {
+	if !s.allowed[chat] || topic != Reference || duration < 5*time.Minute || duration > DefaultDuration {
 		return 0, ErrInvalid
 	}
 	now := s.now()
@@ -50,7 +50,7 @@ func (s *Service) Start(ctx context.Context, topic Topic, operation, chat int64,
 	if err != nil {
 		return 0, err
 	}
-	q.Description = PollDescription(duration)
+	q.Description = OpenPollDescription(duration)
 	id, err := s.polls.PlanProfilePoll(ctx, &operation, Poll{ChatID: chat, Question: q, SlotAt: now, Duration: duration})
 	if err == nil {
 		s.log.InfoContext(ctx, "profile poll planned", "chat_id", chat, "poll_id", id, "topic", topic, "manual", true)
@@ -62,6 +62,9 @@ func PollDescription(duration time.Duration) string {
 	return fmt.Sprintf("🗳 На ответ — %s\nПрофиль клуба: /movie_profile", DurationText(duration))
 }
 
+func OpenPollDescription(d time.Duration) string {
+	return "Открытый опрос · участники видят ответы · " + DurationText(d)
+}
 func DurationText(d time.Duration) string {
 	if d%time.Hour == 0 {
 		return fmt.Sprintf("%d ч.", int(d/time.Hour))

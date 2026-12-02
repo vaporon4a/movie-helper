@@ -30,8 +30,11 @@ func TestProfileCommandsQuietResultAndLegacyButtons(t *testing.T) {
 	if err = c.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(api.polls) != 1 || api.polls[0].IsAnonymous == nil || !*api.polls[0].IsAnonymous || len(api.polls[0].Options) != 9 {
+	if len(api.polls) != 1 || api.polls[0].IsAnonymous == nil || *api.polls[0].IsAnonymous || len(api.polls[0].Options) != 9 {
 		t.Fatal(api.polls)
+	}
+	if api.polls[0].HideResultsUntilCloses {
+		t.Fatal("public votes hidden until deletion")
 	}
 	if api.polls[0].Question != "Какой из этих фильмов вам нравится больше?" {
 		t.Fatal(api.polls[0].Question)

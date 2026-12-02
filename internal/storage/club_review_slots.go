@@ -36,7 +36,7 @@ func (s *Store) ReserveProfileSlot(ctx context.Context, sc clubprofile.Schedule,
 				return err
 			}
 			if len(questions) == 0 {
-				questions = []clubprofile.Question{q}
+				questions = nil
 			}
 		}
 		return insertProfileBatch(ctx, tx, sc.ChatID, session, occurrence, questions, slot)
@@ -60,8 +60,8 @@ func profileSlotRole(ctx context.Context, tx *sql.Tx, sc clubprofile.Schedule, s
 	var role string
 	err = tx.QueryRowContext(ctx, "SELECT role FROM club_slot_roles WHERE chat_id=? AND week=? AND schedule_id=?", sc.ChatID, week, sc.ID).Scan(&role)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	} // Newly added mid-week slots remain ordinary.
+		return false, clubprofile.ErrDuplicate
+	} // New or surplus slots wait for next week.
 	return role == "research", err
 }
 
@@ -85,13 +85,8 @@ func freezeProfileRoles(ctx context.Context, tx *sql.Tx, chat int64, week string
 	if err = rows.Close(); err != nil {
 		return err
 	}
-	roles := clubprofile.ResearchRoles(schedules)
-	for _, sc := range schedules {
-		role := "ordinary"
-		if roles[sc.ID] {
-			role = "research"
-		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO club_slot_roles(chat_id,week,schedule_id,role) VALUES(?,?,?,?)", chat, week, sc.ID, role); err != nil {
+	for id, role := range clubprofile.WeeklyRoles(schedules) {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO club_slot_roles(chat_id,week,schedule_id,role) VALUES(?,?,?,?)", chat, week, id, role); err != nil {
 			return err
 		}
 	}
@@ -113,9 +108,11 @@ func researchSlotQuestions(ctx context.Context, tx *sql.Tx, sc clubprofile.Sched
 	if err != nil {
 		return 0, nil, err
 	}
-	used, err := researchDayUsed(ctx, tx, sc.ChatID, sc.Zone, slot)
-	if err != nil || used {
-		return 0, nil, err
+	if session.Plan.Version != clubprofile.CoverageV3 {
+		used, e := researchDayUsed(ctx, tx, sc.ChatID, sc.Zone, slot)
+		if e != nil || used {
+			return 0, nil, e
+		}
 	}
 	if len(polls) == 0 {
 		if err = freezeResearchPlan(ctx, tx, &session); err != nil {
@@ -126,18 +123,9 @@ func researchSlotQuestions(ctx context.Context, tx *sql.Tx, sc clubprofile.Sched
 	if len(d.Next) == 0 {
 		return 0, nil, nil
 	}
-	var title string
-	if err = tx.QueryRowContext(ctx, "SELECT f.title FROM club_watches w JOIN club_films f ON f.tmdb_id=w.tmdb_id WHERE w.id=? AND w.state='active'", session.WatchID).Scan(&title); err != nil {
+	questions, err := batchQuestions(ctx, tx, session, d.Next)
+	if err != nil {
 		return 0, nil, err
-	}
-	questions := make([]clubprofile.Question, 0, len(d.Next))
-	for _, aspect := range d.Next {
-		q, e := session.Plan.QuestionFor(aspect, title)
-		if e != nil {
-			return 0, nil, e
-		}
-		q.Description = clubprofile.PollDescription(clubprofile.DefaultDuration)
-		questions = append(questions, q)
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE club_review_sessions SET state='researching',reason='questions_reserved' WHERE id=?", session.ID)
 	return session.ID, questions, err
@@ -279,4 +267,24 @@ func researchDayUsed(ctx context.Context, tx *sql.Tx, chat int64, zone string, s
 	var used bool
 	err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM club_poll_batches WHERE chat_id=? AND session_id IS NOT NULL AND slot_at>=? AND slot_at<?)", chat, start.Unix(), start.AddDate(0, 0, 1).Unix()).Scan(&used)
 	return used, err
+}
+
+func batchQuestions(ctx context.Context, tx *sql.Tx, session clubprofile.ReviewSession, next []clubprofile.Aspect) ([]clubprofile.Question, error) {
+	var title string
+	if err := tx.QueryRowContext(ctx, "SELECT f.title FROM club_watches w JOIN club_films f ON f.tmdb_id=w.tmdb_id WHERE w.id=? AND w.state='active'", session.WatchID).Scan(&title); err != nil {
+		return nil, err
+	}
+	questions := make([]clubprofile.Question, 0, len(next))
+	for _, aspect := range next {
+		q, e := session.Plan.QuestionFor(aspect, title)
+		if e != nil {
+			return nil, e
+		}
+		q.Description = clubprofile.PollDescription(clubprofile.DefaultDuration)
+		if !q.Anonymous {
+			q.Description = clubprofile.OpenPollDescription(clubprofile.DefaultDuration)
+		}
+		questions = append(questions, q)
+	}
+	return questions, nil
 }

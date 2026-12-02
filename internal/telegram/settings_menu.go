@@ -84,13 +84,13 @@ func (h *Handler) moviesMenu(ctx context.Context, chat int64) (menuPanel, error)
 		}
 		text = profileSettingsText(schedules, nil) + "\n\nАвтоматические вопросы после просмотра: " + state
 	}
-	text += "\n\nДобавить просмотр:\n/movie_watched название или ссылка TMDB\nПосмотреть профиль: /movie_profile\n\nРасписание — день mon..sun и время чата:\n/movie_schedule genre mon 09:00\n/movie_schedule reference wed 12:00\n\nВыключить тип опросов:\n/movie_pause genre\n/movie_pause reference\n\nАвтовопросы для новых просмотров:\n/movie_auto_review on\n/movie_auto_review off\n\nЗапустить опрос сейчас:\n/genre_poll 10m\n/reference_poll 10m\n\nИзменения настроек не перезапускают остановленные серии."
+	text += "\n\nДобавить просмотр:\n/movie_watched название или ссылка TMDB\nПосмотреть профиль: /movie_profile\n\nРасписание — день mon..sun и время чата:\n/movie_schedule post_watch mon 09:00\n/movie_schedule reference wed 12:00\n\nВыключить тип опросов:\n/movie_pause post_watch\n/movie_pause reference\n\nАвтовопросы для новых просмотров:\n/movie_auto_review on\n/movie_auto_review off\n\nЗапустить опрос сейчас:\n/reference_poll 10m\nИменные упоминания в сводке: /movie_mentions on|off\n\nИзменения настроек не перезапускают остановленные серии."
 	keyboard := menuBack()
 	if h.WatchDialog != nil {
 		keyboard.InlineKeyboard = append([][]models.InlineKeyboardButton{{{Text: "🎞 Добавить просмотр", CallbackData: "wd:start"}}}, keyboard.InlineKeyboard...)
 	}
 	if h.ScheduleUI != nil {
-		keyboard.InlineKeyboard = append([][]models.InlineKeyboardButton{{menuButton("🗓 Жанры", "schedule_genre"), menuButton("🗓 Фильмы", "schedule_reference")}}, keyboard.InlineKeyboard...)
+		keyboard.InlineKeyboard = append([][]models.InlineKeyboardButton{{menuButton("🗓 После просмотра", "schedule_genre"), menuButton("🗓 Фильмы", "schedule_reference")}}, keyboard.InlineKeyboard...)
 	}
 	return menuPanel{text, keyboard}, nil
 }

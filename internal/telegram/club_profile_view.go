@@ -122,7 +122,7 @@ func (v clubProfileView) overviewCard() (string, *models.InlineKeyboardMarkup) {
 	if n == 0 {
 		b.WriteString("Пока пусто. Добавьте фильм через /movie_watched со ссылкой TMDB или названием.\n")
 	}
-	b.WriteString("\nОтветы анонимны. Профиль описывает ответивших в опросах, а не всех участников клуба. Просмотр сам по себе не означает, что фильм понравился.")
+	b.WriteString("\nНовые киноопросы открытые. Профиль описывает ответивших в опросах, а не всех участников клуба. Просмотр сам по себе не означает, что фильм понравился.")
 	return b.String(), profileNavigation()
 }
 
@@ -150,14 +150,14 @@ func (v clubProfileView) enjoymentLine(watch int64) string {
 	polls := v.watchPolls(watch)
 	for i := len(polls) - 1; i >= 0; i-- {
 		p := polls[i]
-		if p.Question.Intent != clubprofile.Enjoyment || p.Result == nil || p.State != clubprofile.Completed || len(p.Result.Counts) != 7 {
+		if p.Question.Intent != clubprofile.Enjoyment || p.Result == nil || p.State != clubprofile.Completed || (len(p.Result.Counts) != 7 && len(p.Result.Counts) != 6) {
 			continue
 		}
 		n := (clubprofile.Observation{Question: p.Question, Result: *p.Result}).Answers()
 		if n == 0 {
 			return "Содержательных оценок пока нет"
 		}
-		return fmt.Sprintf("Положительно: %d из %d оценивших; без оценки: %d", p.Result.Counts[3]+p.Result.Counts[4], n, p.Result.Counts[5]+p.Result.Counts[6])
+		return fmt.Sprintf("Положительно: %d из %d оценивших; без оценки: %d", p.Result.Counts[3]+p.Result.Counts[4], n, *p.Result.Total-n)
 	}
 	return "Оценок пока нет"
 }
@@ -248,7 +248,7 @@ func (v clubProfileView) reviewStatus(watch int64) string {
 		}
 		status := sessionLabel(s.State, s.Reason)
 		details := researchCoverageText(s.Plan, d.Coverage)
-		if s.Plan.Version != clubprofile.CoverageV2 && len(polls) == 0 {
+		if s.Plan.Version == clubprofile.CoverageV1 && len(polls) == 0 {
 			details = "Темы уточняются до начала обсуждения.\n"
 		}
 		return fmt.Sprintf("\nИсследование: %s\n%s\nПокрыто: %d/%d тем · минимум %d ответа на каждую в одном опросе\n%s\n%s\n", status, v.preparationLabel(s), covered, len(s.Plan.Targets)+1, s.Plan.MinimumAnswers, details, v.nextResearchText(s))
@@ -275,7 +275,7 @@ func coverageText(c clubprofile.Coverage) string {
 func sessionLabel(state, reason string) string {
 	switch state {
 	case "completed_sufficient":
-		return "данных достаточно по всем пяти темам"
+		return "данных достаточно по всем темам"
 	case "partial":
 		return "завершено с неполными данными (" + reviewReason(reason) + ")"
 	case "expired":
@@ -410,6 +410,14 @@ func (v clubProfileView) aspectCard() (string, *models.InlineKeyboardMarkup) {
 
 func aspectLabel(a clubprofile.Aspect) string {
 	switch a {
+	case clubprofile.Discussion:
+		return "Обсуждение"
+	case clubprofile.Hooks:
+		return "Что зацепило"
+	case clubprofile.Frictions:
+		return "Что мешало"
+	case clubprofile.Aftertaste:
+		return "Послевкусие"
 	case clubprofile.Overall:
 		return "Общее впечатление"
 	case clubprofile.Pace:
