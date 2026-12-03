@@ -1,24 +1,18 @@
 package storage
 
 import (
-	"context"
 	"fmt"
-	"github.com/vaporon4a/movie-helper/internal/clubprofile"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vaporon4a/movie-helper/internal/clubprofile"
 )
 
 func TestBallotRevoteWithdrawalAndReplay(t *testing.T) {
 	s := testStore(t)
 	ctx := t.Context()
 	must(t, s.EnsureChat(ctx, -1))
-	ballots, ok := any(s).(interface {
-		SaveFilmBallot(context.Context, string, int64, int64, []int, map[int64]bool) error
-	})
-	if !ok {
-		t.Fatal("storage cannot accept Telegram ballots")
-	}
 	q, err := clubprofile.MeetingPlan(0).QuestionFor(clubprofile.Hooks, "Она")
 	must(t, err)
 	id, err := s.PlanProfilePoll(ctx, nil, clubprofile.Poll{ChatID: -1, Question: q, SlotAt: testNow, Duration: time.Hour})
@@ -30,7 +24,7 @@ func TestBallotRevoteWithdrawalAndReplay(t *testing.T) {
 		seq     int64
 		choices []int
 	}{{10, []int{1, 2}}, {11, []int{0}}, {12, nil}, {11, []int{0}}} {
-		must(t, ballots.SaveFilmBallot(ctx, "p", v.seq, 7, v.choices, map[int64]bool{-1: true}))
+		must(t, s.SaveFilmBallot(ctx, "p", v.seq, 7, "Олег", v.choices, map[int64]bool{-1: true}))
 	}
 	var seq int
 	var choices string
@@ -38,7 +32,7 @@ func TestBallotRevoteWithdrawalAndReplay(t *testing.T) {
 	if seq != 12 || choices != "[]" {
 		t.Fatalf("withdrawal lost: %d %s", seq, choices)
 	}
-	must(t, ballots.SaveFilmBallot(ctx, "p", 13, 8, []int{1}, map[int64]bool{-2: true}))
+	must(t, s.SaveFilmBallot(ctx, "p", 13, 8, "Илья", []int{1}, map[int64]bool{-2: true}))
 	var n int
 	must(t, s.db.QueryRowContext(ctx, "SELECT count(*) FROM club_public_ballots WHERE poll_id=?", id).Scan(&n))
 	if n != 1 {
@@ -46,7 +40,7 @@ func TestBallotRevoteWithdrawalAndReplay(t *testing.T) {
 	}
 }
 
-func TestDigestParticipationNeedsCompleteVotesAndConsent(t *testing.T) {
+func TestDigestNamesAllVotersWithCompleteParticipation(t *testing.T) {
 	s := testStore(t)
 	ctx := t.Context()
 	must(t, s.EnsureChat(ctx, -1))
@@ -59,22 +53,22 @@ func TestDigestParticipationNeedsCompleteVotesAndConsent(t *testing.T) {
 		must(t, e)
 		must(t, s.OpenProfilePoll(ctx, id, pid, 42+i, testNow))
 		for u := int64(1); u <= 3; u++ {
-			must(t, s.SaveFilmBallot(ctx, pid, u, u, []int{0}, map[int64]bool{-1: true}))
+			must(t, s.SaveFilmBallot(ctx, pid, u, u, []string{"", "Маша", "  Олег\n", "Илья"}[u], []int{0}, map[int64]bool{-1: true}))
 		}
 		_, e = s.CompleteProfilePoll(ctx, clubprofile.PollResult{PollID: pid, Counts: []int{3, 0}, Total: new(3), Closed: true, Source: clubprofile.SourceStop, ReceivedAt: testNow.Add(time.Hour)})
 		must(t, e)
 	}
-	must(t, s.SetDigestName(ctx, -1, 1, "Маша"))
+	must(t, s.SaveFilmBallot(ctx, "0", 1, 2, "Устаревшее имя", []int{1}, map[int64]bool{-1: true}))
 	render := func() string {
 		in, e := s.StatisticsInput(ctx, -1)
 		must(t, e)
 		snap := clubprofile.BuildStatistics(in, clubprofile.StatisticsPeriod{Start: testNow, End: testNow.Add(24 * time.Hour)}, testNow.Add(2*time.Hour))
 		return clubprofile.RenderStatisticsDigest(snap)
 	}
-	if !strings.Contains(render(), "Маша") {
-		t.Fatal("consenting participant missing from digest")
+	if got := render(); !strings.Contains(got, "Илья, Маша, Олег.") || strings.Contains(got, "Устаревшее имя") {
+		t.Fatalf("missing automatic participant names: %s", got)
 	}
-	must(t, s.SaveFilmBallot(ctx, "1", 5, 2, nil, map[int64]bool{-1: true}))
+	must(t, s.SaveFilmBallot(ctx, "1", 5, 2, "Олег", nil, map[int64]bool{-1: true}))
 	if strings.Contains(render(), "Маша") {
 		t.Fatal("named streak despite incomplete ballots")
 	}

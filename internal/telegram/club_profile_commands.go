@@ -40,9 +40,6 @@ func (h *Handler) handleProfilePoll(ctx context.Context, u *models.Update) {
 }
 
 func (h *Handler) handleProfileCommand(ctx context.Context, u *models.Update, command, args string) (bool, error) {
-	if command == "/movie_mentions" && h.FilmBallots != nil {
-		return true, h.setPersonalMentions(ctx, u.Message, args)
-	}
 	if h.Watches != nil {
 		if handled, err := h.handleWatchCommand(ctx, u, command, args); handled {
 			return true, err
@@ -265,26 +262,4 @@ func isMovieCommand(command string) bool {
 	default:
 		return false
 	}
-}
-
-func (h *Handler) setPersonalMentions(ctx context.Context, m *models.Message, args string) error {
-	if !h.Allowed[m.Chat.ID] || m.SenderChat != nil || m.From == nil {
-		return clubprofile.ErrInvalid
-	}
-	name := ""
-	reply := "Упоминания в сводке выключены."
-	switch strings.TrimSpace(args) {
-	case "on":
-		name = m.From.FirstName
-		reply = "Ваше имя может появиться в пятничной сводке."
-	case "off":
-	default:
-		h.reply(ctx, m.Chat.ID, "/movie_mentions on — участвовать в именной сводке, off — выключить.")
-		return errResponseSent
-	}
-	if err := h.FilmBallots.SetDigestName(ctx, m.Chat.ID, m.From.ID, name); err != nil {
-		return err
-	}
-	h.reply(ctx, m.Chat.ID, reply)
-	return errResponseSent
 }

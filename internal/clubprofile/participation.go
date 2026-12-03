@@ -66,11 +66,20 @@ func formatParticipants(n int, people map[int64]pollParticipant) string {
 			names = append(names, v.name)
 		}
 	}
-	slices.Sort(names)
-	if n > 1 && len(names) > 0 {
-		text += " Во всех поучаствовали: " + strings.Join(names[:min(12, len(names))], ", ") + ". "
+	if len(names) == 0 {
+		return text
 	}
-	return strings.TrimSpace(text)
+	slices.Sort(names)
+	label := "Во всех поучаствовали"
+	if n == 1 {
+		label = "Проголосовали"
+	}
+	const limit = 12
+	list := strings.Join(names[:min(limit, len(names))], ", ")
+	if len(names) > limit {
+		list += fmt.Sprintf(" и ещё %d", len(names)-limit)
+	}
+	return text + " " + label + ": " + list + "."
 }
 func groupBallots(ballots []Ballot) map[int64][]Ballot {
 	out := map[int64][]Ballot{}

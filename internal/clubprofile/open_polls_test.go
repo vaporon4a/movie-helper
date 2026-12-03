@@ -90,3 +90,16 @@ func TestPairedFindingUsesSameViewersAndCitesBothPolls(t *testing.T) {
 		t.Fatalf("missing paired denominator or sources: %s", text)
 	}
 }
+
+func TestParticipationShowsSinglePollAndAccountsForLongNameList(t *testing.T) {
+	voters := map[int64]pollParticipant{1: {name: "Мария", polls: 1}}
+	if got := formatParticipants(1, voters); !strings.Contains(got, "Мария") {
+		t.Fatal(got)
+	}
+	for i := int64(2); i <= 13; i++ {
+		voters[i] = pollParticipant{name: "Саша", polls: 1}
+	}
+	if got := formatParticipants(1, voters); !strings.Contains(got, "и ещё 1") {
+		t.Fatal(got)
+	}
+}

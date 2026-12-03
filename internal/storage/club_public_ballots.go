@@ -12,48 +12,62 @@ import (
 )
 
 // Keep a withdrawal tombstone so a delayed delivery cannot restore an earlier vote.
-func (s *Store) SaveFilmBallot(ctx context.Context, poll string, update, user int64, choices []int, allowed map[int64]bool) error {
+func (s *Store) SaveFilmBallot(ctx context.Context, poll string, update, user int64, name string, choices []int, allowed map[int64]bool) error {
 	if user <= 0 || update <= 0 || poll == "" {
 		return clubprofile.ErrInvalid
 	}
 	return s.transaction(ctx, nil, func(tx *sql.Tx) error {
-		var id, chat int64
-		var raw string
-		err := tx.QueryRowContext(ctx, "SELECT id,chat_id,question_json FROM club_profile_polls WHERE telegram_poll_id=? AND state IN ('open','closing','completed')", poll).Scan(&id, &chat, &raw)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
+		id, chat, q, err := publicBallotPoll(ctx, tx, poll, allowed)
+		if err != nil || q == nil {
+			return err
 		}
+		data, err := encodeBallot(*q, choices)
 		if err != nil {
 			return err
 		}
-		if !allowed[chat] {
-			return nil
-		}
-		var q clubprofile.Question
-		if err = json.Unmarshal([]byte(raw), &q); err != nil {
-			return err
-		}
-		if q.Version != clubprofile.QuestionV3 || q.Anonymous {
-			return nil
-		}
-		data, err := encodeBallot(q, choices)
-		if err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO club_public_ballots(poll_id,user_id,update_id,choices) VALUES(?,?,?,?)
+		result, err := tx.ExecContext(ctx, `INSERT INTO club_public_ballots(poll_id,user_id,update_id,choices) VALUES(?,?,?,?)
  ON CONFLICT(poll_id,user_id) DO UPDATE SET update_id=excluded.update_id,choices=excluded.choices WHERE excluded.update_id>club_public_ballots.update_id`, id, user, update, string(data))
-		return err
+		if err != nil || len(choices) == 0 {
+			return err
+		}
+		return saveBallotName(ctx, tx, result, chat, user, name)
 	})
 }
-func (s *Store) SetDigestName(ctx context.Context, chat, user int64, name string) error {
-	name = strings.Join(strings.Fields(name), " ")
-	runes := []rune(name)
-	name = string(runes[:min(40, len(runes))])
-	if name == "" {
-		_, err := s.db.ExecContext(ctx, "DELETE FROM club_digest_names WHERE chat_id=? AND user_id=?", chat, user)
+
+func publicBallotPoll(ctx context.Context, tx *sql.Tx, poll string, allowed map[int64]bool) (int64, int64, *clubprofile.Question, error) {
+	var id, chat int64
+	var raw string
+	err := tx.QueryRowContext(ctx, "SELECT id,chat_id,question_json FROM club_profile_polls WHERE telegram_poll_id=? AND state IN ('open','closing','completed')", poll).Scan(&id, &chat, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, nil, nil
+	}
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	if !allowed[chat] {
+		return 0, 0, nil, nil
+	}
+	var q clubprofile.Question
+	if err = json.Unmarshal([]byte(raw), &q); err != nil {
+		return 0, 0, nil, err
+	}
+	if q.Version != clubprofile.QuestionV3 || q.Anonymous {
+		return 0, 0, nil, nil
+	}
+	return id, chat, &q, nil
+}
+
+func saveBallotName(ctx context.Context, tx *sql.Tx, result sql.Result, chat, user int64, name string) error {
+	changed, err := result.RowsAffected()
+	if err != nil || changed == 0 {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO club_digest_names(chat_id,user_id,display_name) VALUES(?,?,?) ON CONFLICT(chat_id,user_id) DO UPDATE SET display_name=excluded.display_name", chat, user, name)
+	runes := []rune(strings.Join(strings.Fields(name), " "))
+	if len(runes) == 0 {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO club_digest_names(chat_id,user_id,display_name) VALUES(?,?,?)
+ ON CONFLICT(chat_id,user_id) DO UPDATE SET display_name=excluded.display_name`, chat, user, string(runes[:min(40, len(runes))]))
 	return err
 }
 
