@@ -51,7 +51,7 @@ func (h *Handler) Handle(ctx context.Context, _ *bot.Bot, update *models.Update)
 	case update.PollAnswer != nil:
 		a := update.PollAnswer
 		if h.FilmBallots != nil && a.User != nil && a.VoterChat == nil {
-			if err := h.FilmBallots.SaveFilmBallot(ctx, a.PollID, update.ID, a.User.ID, a.User.FirstName, a.OptionIDs, h.Allowed); err != nil {
+			if err := h.FilmBallots.SaveFilmBallot(ctx, a.PollID, update.ID, a.User.ID, a.User.FirstName, a.OptionIDs, h.Allowed, h.PollReceipts.take(update.ID)); err != nil {
 				h.Log.WarnContext(ctx, "film ballot not saved", "reason", "invalid_or_storage")
 			}
 		}

@@ -131,10 +131,11 @@ type WatchDialogApplication interface {
 	ConfirmDialog(context.Context, int64, int64, int, string) (clubprofile.WatchDraft, error)
 }
 type FilmBallotStore interface {
-	SaveFilmBallot(context.Context, string, int64, int64, string, []int, map[int64]bool) error
+	SaveFilmBallot(context.Context, string, int64, int64, string, []int, map[int64]bool, clubprofile.BallotTiming) error
 }
 type Handler struct {
 	FilmBallots   FilmBallotStore
+	PollReceipts  *PollReceiptClient
 	Statistics    *clubprofile.StatisticsService
 	Recovery      *recovery.Service
 	Agenda        *agenda.Service

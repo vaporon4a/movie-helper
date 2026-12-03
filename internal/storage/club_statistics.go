@@ -33,10 +33,12 @@ func (s *Store) StatisticsInput(ctx context.Context, chat int64) (clubprofile.St
 	if err != nil {
 		return in, err
 	}
-	in.Ballots, err = statisticsRows(ctx, tx, `SELECT b.poll_id,b.user_id,COALESCE(n.display_name,''),b.choices FROM club_public_ballots b JOIN club_profile_polls p ON p.id=b.poll_id LEFT JOIN club_digest_names n ON n.chat_id=p.chat_id AND n.user_id=b.user_id WHERE p.chat_id=? AND p.state='completed' AND b.choices!='[]'`, chat, func(r *sql.Rows) (clubprofile.Ballot, error) {
+	in.Ballots, err = statisticsRows(ctx, tx, `SELECT b.poll_id,b.user_id,COALESCE(n.display_name,''),b.choices,
+ CASE WHEN NOT EXISTS(SELECT 1 FROM club_public_ballots lost WHERE lost.poll_id=b.poll_id AND lost.timing_lost=1) THEN b.first_delay_s END
+ FROM club_public_ballots b JOIN club_profile_polls p ON p.id=b.poll_id LEFT JOIN club_digest_names n ON n.chat_id=p.chat_id AND n.user_id=b.user_id WHERE p.chat_id=? AND p.state='completed' AND b.choices!='[]'`, chat, func(r *sql.Rows) (clubprofile.Ballot, error) {
 		var b clubprofile.Ballot
 		var raw string
-		if e := r.Scan(&b.PollID, &b.UserID, &b.Name, &raw); e != nil {
+		if e := r.Scan(&b.PollID, &b.UserID, &b.Name, &raw, &b.FirstDelaySeconds); e != nil {
 			return b, e
 		}
 		e := json.Unmarshal([]byte(raw), &b.Choices)

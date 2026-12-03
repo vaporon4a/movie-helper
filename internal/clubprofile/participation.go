@@ -3,13 +3,13 @@ package clubprofile
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 type Ballot struct {
-	PollID, UserID int64
-	Name           string
-	Choices        []int
+	PollID, UserID    int64
+	Name              string
+	Choices           []int
+	FirstDelaySeconds *int64
 }
 
 func completeBallots(p Poll, ballots []Ballot) bool {
@@ -29,8 +29,9 @@ func completeBallots(p Poll, ballots []Ballot) bool {
 }
 
 type pollParticipant struct {
-	name  string
-	polls int
+	name    string
+	polls   int
+	seconds []int64
 }
 
 func participationText(in StatisticsInput, period StatisticsPeriod) string {
@@ -50,36 +51,13 @@ func participationText(in StatisticsInput, period StatisticsPeriod) string {
 			v := people[b.UserID]
 			v.polls++
 			v.name = b.Name
+			if b.FirstDelaySeconds != nil {
+				v.seconds = append(v.seconds, *b.FirstDelaySeconds)
+			}
 			people[b.UserID] = v
 		}
 	}
 	return formatParticipants(n, people)
-}
-func formatParticipants(n int, people map[int64]pollParticipant) string {
-	if n == 0 || len(people) == 0 {
-		return ""
-	}
-	text := fmt.Sprintf("🎟 В открытых киноопросах участвовали: %d. Опросов: %d.", len(people), n)
-	names := []string{}
-	for _, v := range people {
-		if v.name != "" && v.polls == n {
-			names = append(names, v.name)
-		}
-	}
-	if len(names) == 0 {
-		return text
-	}
-	slices.Sort(names)
-	label := "Во всех поучаствовали"
-	if n == 1 {
-		label = "Проголосовали"
-	}
-	const limit = 12
-	list := strings.Join(names[:min(limit, len(names))], ", ")
-	if len(names) > limit {
-		list += fmt.Sprintf(" и ещё %d", len(names)-limit)
-	}
-	return text + " " + label + ": " + list + "."
 }
 func groupBallots(ballots []Ballot) map[int64][]Ballot {
 	out := map[int64][]Ballot{}

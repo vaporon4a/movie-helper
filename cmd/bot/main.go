@@ -68,13 +68,14 @@ func run() error {
 	if err = recoverBotState(ctx, store); err != nil {
 		return err
 	}
+	pollReceipts := telegram.NewPollReceiptClient(&http.Client{Timeout: 35 * time.Second}, time.Now)
 	var handler *telegram.Handler
 	b, err := bot.New(cfg.Token, bot.WithDefaultHandler(func(handlerCtx context.Context, telegramBot *bot.Bot, update *models.Update) {
 		if handler != nil {
 			handler.Handle(handlerCtx, telegramBot, update)
 		}
 	}), bot.WithWorkers(1), bot.WithNotAsyncHandlers(),
-		bot.WithHTTPClient(25*time.Second, &http.Client{Timeout: 35 * time.Second}),
+		bot.WithHTTPClient(25*time.Second, pollReceipts),
 		bot.WithAllowedUpdates(bot.AllowedUpdates{"message", "callback_query", "my_chat_member", "poll", "poll_answer", "message_reaction", "message_reaction_count"}),
 		bot.WithErrorsHandler(func(err error) { log.Warn("telegram polling error") }))
 	if err != nil {
@@ -98,6 +99,7 @@ func run() error {
 		return err
 	}
 	handler.FilmBallots = store
+	handler.PollReceipts = pollReceipts
 	handler.Feedback = store
 	handler.ProfilePanels = store
 	handler.DailyMenu = daily.NewMenuService(store, store, log)
