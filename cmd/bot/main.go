@@ -113,12 +113,15 @@ func run() error {
 		return err
 	}
 	s.BackgroundOnly = cfg.AIResultMode == "background"
+	handler.Roasts = store
 	handler.Club = clubreminder.NewService(store, time.Now, log)
 	var workers sync.WaitGroup
 	uiMaintenance := interaction.Maintenance{Store: store, Remover: handler, Log: log}
 	workers.Go(func() { uiMaintenance.Run(ctx) })
 	reminders := &clubreminder.Coordinator{Store: store, Sender: telegram.ClubSender{API: b}, Allowed: cfg.Chats, Log: log, Now: time.Now}
 	workers.Go(func() { reminders.Run(ctx) })
+	roasts := clubreminder.RoastPublisher{Store: store, Sender: reminders.Sender, Allowed: cfg.Chats, Log: log}
+	workers.Go(func() { roasts.Run(ctx) })
 	workers.Go(func() { s.Run(ctx) })
 	if err = startAIWork(ctx, cfg, store, provider, titles, primaryAI, secondaryAI, log, &workers); err != nil {
 		return err
@@ -201,7 +204,7 @@ func startAIWork(ctx context.Context, cfg config.Config, store *storage.Store, p
 	contentRefiller := &content.Refiller{Store: store, Provider: provider, Log: log}
 	titleRefiller := featurevote.TitleRefiller{Store: store, Generator: titles}
 	coordinator, err := aiwork.NewCoordinator(store, map[string]aiwork.Executor{
-		aiwork.FilmResearch: researcher, aiwork.FactRefill: contentRefiller, aiwork.MemeRefill: contentRefiller, aiwork.FeatureTitle: titleRefiller, aiwork.ClubReminderRefill: clubRefiller,
+		aiwork.RoastRefill: lowPriorityRoasts(store, primary, secondary), aiwork.FilmResearch: researcher, aiwork.FactRefill: contentRefiller, aiwork.MemeRefill: contentRefiller, aiwork.FeatureTitle: titleRefiller, aiwork.ClubReminderRefill: clubRefiller,
 	}, log, time.Now)
 	if err != nil {
 		return err
@@ -319,4 +322,20 @@ func closeStore(store *storage.Store, log *slog.Logger) {
 	if err := store.Close(); err != nil {
 		log.Warn("database close failed")
 	}
+}
+
+// Reserve at least a quarter of each provider's shared daily budget for other jobs.
+func lowPriorityRoasts(store *storage.Store, primary, secondary ai.Generator) content.RoastRefiller {
+	r := content.RoastRefiller{Store: store}
+	if c, ok := primary.(*gemini.Client); ok && c.DailyLimit > 1 {
+		v := *c
+		v.DailyLimit = c.DailyLimit * 3 / 4
+		r.Primary = &v
+	}
+	if c, ok := secondary.(*groq.Client); ok && c.DailyLimit > 1 {
+		v := *c
+		v.DailyLimit = c.DailyLimit * 3 / 4
+		r.Secondary = &v
+	}
+	return r
 }

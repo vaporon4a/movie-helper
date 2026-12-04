@@ -25,7 +25,7 @@ func (s *FactSelector) SelectEpisodes(ctx context.Context, episodes []facts.Epis
 			continue
 		}
 		attempt, cancel := context.WithTimeout(ctx, s.Fallback.attemptTimeout(n))
-		provider := []string{"gemini", "groq"}[n]
+		provider := providerNames[n]
 		selected, err := (ai.EpisodeSelector{Generator: generator, Provider: provider, Log: s.Fallback.Log}).SelectEpisodes(attempt, episodes)
 		cancel()
 		if err == nil {

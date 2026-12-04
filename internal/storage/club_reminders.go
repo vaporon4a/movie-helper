@@ -223,6 +223,9 @@ func (s *Store) FinishClub(ctx context.Context, d clubreminder.Delivery, state s
 	})
 }
 func (s *Store) RecoverClub(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, "UPDATE roast_posts SET state='unknown' WHERE state='sending'"); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, "UPDATE club_reminder_deliveries SET state='unknown',error_code='restart_during_network' WHERE state='sending'")
 	return err
 }

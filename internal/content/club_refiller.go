@@ -110,7 +110,7 @@ func (r ClubRefiller) generate(ctx context.Context, intent, tone string, history
 		result, err := provider.Generate(attempt, instruction, parts)
 		cancel()
 		if err == nil {
-			text := clubreminder.Text{Body: strings.TrimSpace(result.Text), Intent: intent, Tone: tone, Provider: []string{"gemini", "groq"}[index]}
+			text := clubreminder.Text{Body: strings.TrimSpace(result.Text), Intent: intent, Tone: tone, Provider: providerNames[index]}
 			if result.Index != nil && *result.Index == 0 && result.Evidence == "" && clubreminder.ValidText(text) {
 				return text, nil
 			}

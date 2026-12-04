@@ -104,7 +104,7 @@ func (h *Handler) clubMenu(ctx context.Context, chat int64) (menuPanel, error) {
 		}
 		text = clubSettingsText(settings, h.Now())
 	}
-	text += "\n\nНастроить встречи:\n/club_schedule fri 2 19:00\n\nПример: вторая пятница месяца; 19:00 — время напоминаний. Дни mon..sun, недели 1..4 или last.\n\nПопробовать текст: /club_preview\nВыключить: /club_pause"
+	text += "\n\nНастроить встречи:\n/club_schedule fri 2 19:00\n\nПример: вторая пятница месяца; 19:00 — время напоминаний. Дни mon..sun, недели 1..4 или last.\n\nРазнос киноклуба: /roast\nПопробовать текст: /club_preview\nВыключить: /club_pause"
 	keyboard := menuBack()
 	if h.ScheduleUI != nil {
 		keyboard.InlineKeyboard = append([][]models.InlineKeyboardButton{{menuButton("🗓 Настроить встречи", "schedule_club")}}, keyboard.InlineKeyboard...)

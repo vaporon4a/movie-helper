@@ -25,6 +25,9 @@ func (s ClubSender) SendReminder(ctx context.Context, chat int64, text string) (
 	return message.ID, nil
 }
 func (h *Handler) handleClubCommand(ctx context.Context, update *models.Update, command, args string) (bool, error) {
+	if command == "/roast" {
+		return true, h.roastCommand(ctx, update.Message.Chat.ID, args)
+	}
 	switch command {
 	case "/club_schedule", "/club_settings", "/club_pause", "/club_preview", "/club_resolve":
 	default:
@@ -106,7 +109,7 @@ func clubSettingsText(settings clubreminder.Settings, now time.Time) string {
 	if settings.Enabled {
 		state = scheduleEnabledText
 	}
-	lines := []string{"🍿 Напоминания о выборе фильма", fmt.Sprintf("Встреча: %s неделя · %s", ordinal, []string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}[settings.Weekday]), fmt.Sprintf("Напоминания: +10 и +17 дней · %s · %s · %s", settings.Clock, settings.Zone, state), fmt.Sprintf("Готовых текстов: %d/%d · случайный тон", settings.Stock, clubreminder.Target), "Если AI недоступен, используется запасной текст."}
+	lines := []string{"🍿 Напоминания о выборе фильма", "/roast — расписание Разноса киноклуба", fmt.Sprintf("Встреча: %s неделя · %s", ordinal, []string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}[settings.Weekday]), fmt.Sprintf("Напоминания: +10 и +17 дней · %s · %s · %s", settings.Clock, settings.Zone, state), fmt.Sprintf("Готовых текстов: %d/%d · случайный тон", settings.Stock, clubreminder.Target), "Если AI недоступен, используется запасной текст."}
 	if settings.LastAIError != "" {
 		lines = append(lines, "Пополнение буфера: "+settings.LastAIError)
 	}

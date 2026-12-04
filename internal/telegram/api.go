@@ -134,6 +134,7 @@ type FilmBallotStore interface {
 	SaveFilmBallot(context.Context, string, int64, int64, string, []int, map[int64]bool, clubprofile.BallotTiming) error
 }
 type Handler struct {
+	Roasts        RoastSettings
 	FilmBallots   FilmBallotStore
 	PollReceipts  *PollReceiptClient
 	Statistics    *clubprofile.StatisticsService

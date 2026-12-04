@@ -4,6 +4,7 @@ package aiwork
 import "time"
 
 const (
+	RoastRefill        = "roast_refill"
 	FilmResearch       = "film_research"
 	ClubReminderRefill = "club_reminder_refill"
 	FactRefill         = "fact_refill"

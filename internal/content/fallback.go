@@ -13,6 +13,8 @@ import (
 	"github.com/vaporon4a/movie-helper/internal/groq"
 )
 
+var providerNames = [...]string{"gemini", "groq"}
+
 // Fallback gives each provider a bounded time slot. Meme rejection is final.
 // A fact rejection may try the second provider because both independently
 // select and edit source evidence; no unselected material can be returned.
@@ -139,6 +141,6 @@ func (f *Fallback) attemptTimeout(index int) time.Duration {
 
 func (f *Fallback) logFailure(index int, err error) {
 	if f.Log != nil {
-		f.Log.Warn("AI provider attempt failed", "provider", []string{"gemini", "groq"}[index], "reason", failureReason(err))
+		f.Log.Warn("AI provider attempt failed", "provider", providerNames[index], "reason", failureReason(err))
 	}
 }
