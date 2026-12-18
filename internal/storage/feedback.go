@@ -37,8 +37,7 @@ func (s *Store) RecordFeedback(ctx context.Context, event feedback.Event) (bool,
 	err := s.transaction(ctx, nil, func(tx *sql.Tx) error {
 		state, err := loadFeedbackState(ctx, tx, event)
 		if errors.Is(err, sql.ErrNoRows) {
-			recorded, err = storeRoastReaction(ctx, tx, event)
-			return err
+			return nil
 		}
 		if err != nil {
 			return err
